@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gear Packing Checklist — MV2 Productions</title>
+<meta name="description" content="Type your gear and which bag it's in. Get an instant packing checklist with pack-out and return tracking. Free, offline, no sign-up.">
+<style>
+  :root{
+    --paper:#DAD7D4; --card:#e7e5e2; --ink:#14110E; --muted:#6f6a63;
+    --line:#c4c0bb; --signal:#B00D23; --done:#a8a39c;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.4;
+    padding:0 20px 120px; overflow-x:hidden;
+  }
+  .wrap{max-width:720px;margin:0 auto;position:relative}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  .label{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+
+  /* back plane */
+  .ghost{
+    position:absolute;top:34px;left:-6px;right:-6px;z-index:0;pointer-events:none;
+    font-weight:900;letter-spacing:-.05em;line-height:.8;
+    font-size:clamp(90px,26vw,220px);
+    color:var(--ink);opacity:.06;white-space:nowrap;
+  }
+
+  header{position:relative;z-index:1;padding:44px 0 26px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:30px}
+  .brand .wm{font-weight:900;letter-spacing:-.03em;font-size:17px}
+  .brand .tag{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);
+    font-family:ui-monospace,Menlo,monospace}
+  h1{font-weight:900;letter-spacing:-.03em;font-size:clamp(34px,8vw,58px);line-height:.95;margin-bottom:14px}
+  .lede{max-width:46ch;color:var(--muted);font-size:15px}
+
+  /* input view */
+  .panel{position:relative;z-index:1}
+  textarea{
+    width:100%;min-height:200px;resize:vertical;margin-top:22px;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px;font-size:15px;line-height:1.55;color:var(--ink);
+    font-family:inherit;
+  }
+  textarea:focus{outline:none;border-color:var(--ink)}
+  .hint{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  .hint b{color:var(--ink);font-weight:600}
+  .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:22px}
+
+  button{font-family:inherit;cursor:pointer;border:none}
+  .btn{
+    background:var(--signal);color:#fff;border-radius:40px;
+    padding:14px 28px;font-size:15px;font-weight:700;letter-spacing:.01em;
+    transition:transform .12s ease,filter .12s ease;
+  }
+  .btn:hover{filter:brightness(1.07)} .btn:active{transform:translateY(1px)}
+  .ghostbtn{
+    background:none;color:var(--ink);border:1px solid var(--line);border-radius:40px;
+    padding:13px 22px;font-size:14px;font-weight:600;transition:border-color .12s}
+  .ghostbtn:hover{border-color:var(--ink)}
+  .linkbtn{background:none;color:var(--signal);font-size:14px;font-weight:600;
+    text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+
+  /* checklist view */
+  #list{display:none;position:relative;z-index:1}
+  .meta{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:baseline;
+    padding-bottom:18px;border-bottom:2px solid var(--ink);margin-top:10px}
+  .meta .big{font-weight:900;letter-spacing:-.03em;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+  .progress{height:6px;background:var(--line);border-radius:4px;margin:18px 0 6px;overflow:hidden}
+  .progress i{display:block;height:100%;width:0;background:var(--signal);transition:width .3s ease}
+
+  section{margin-top:38px}
+  .bag-head{display:flex;justify-content:space-between;align-items:baseline;
+    padding-bottom:10px;border-bottom:1px solid var(--ink)}
+  .bag-head h2{font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .count{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
+    font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em}
+  .cols{display:grid;grid-template-columns:1fr 52px 52px;padding:12px 0 4px}
+  .cols span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+    font-family:ui-monospace,Menlo,monospace}
+  .cols span:nth-child(2),.cols span:nth-child(3){text-align:center}
+  .item{display:grid;grid-template-columns:1fr 52px 52px;align-items:center;
+    padding:11px 0;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:none}
+  .item .name{font-size:15px;transition:color .2s}
+  .item.done .name{color:var(--done);text-decoration:line-through;text-decoration-color:var(--line)}
+  .cb{justify-self:center;width:22px;height:22px;border-radius:50%;
+    border:1.5px solid #b4afa8;background:transparent;cursor:pointer;
+    appearance:none;-webkit-appearance:none;transition:all .15s;position:relative}
+  .cb:hover{border-color:var(--ink)}
+  .cb:checked{background:var(--ink);border-color:var(--ink)}
+  .cb:checked::after{content:"";position:absolute;left:7px;top:4px;width:4px;height:8px;
+    border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+    margin-top:46px;padding-top:22px;border-top:1px solid var(--line)}
+  .toolbar .spacer{flex:1}
+  footer{margin-top:60px;padding-top:22px;border-top:1px solid var(--line);
+    font-size:12.5px;color:var(--muted)}
+  footer a{color:var(--signal);font-weight:600;text-decoration:none}
+  footer a:hover{text-decoration:underline;text-underline-offset:3px}
+
+  @media(max-width:480px){
+    .cols,.item{grid-template-columns:1fr 46px 46px}
+    .btn{width:100%;text-align:center}
+  }
+  @media print{
+    .ghost,.brand,textarea,.hint,.panel .row,.toolbar,.linkbtn{display:none!important}
+    body{background:#fff;padding:0}
+    .cb{border:1.5px solid #888!important}
+    .meta{border-color:#000} .bag-head{border-color:#000}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="ghost" id="ghost">PACK</div>
+
+  <header>
+    <div class="brand">
+      <span class="wm">MV2</span><span class="tag">Gear Packing</span>
+    </div>
+    <h1 id="title">Pack it once.<br>Bring it all back.</h1>
+    <p class="lede" id="lede">Type your gear and which bag it lives in. You get an instant checklist that tracks what you packed out and what made it home. Free, works offline, nothing saved to a server.</p>
+  </header>
+
+  <!-- INPUT VIEW -->
+  <div class="panel" id="panel">
+    <textarea id="input" spellcheck="false" placeholder="Camera bag: Komodo, 24-70 lens, 3 batteries, 2 media cards, charger
+Grip cart: 2 C-stands, sandbags, gaff tape
+Backpack: MacBook, 2 SSDs, headphones
+
+Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart"></textarea>
+    <div class="hint">
+      <b>How it reads your list:</b> start a line with a bag name and a colon, or end a line with "in the ___ bag / case / cart / backpack." Separate items with commas. Quantities like <b>3 batteries</b> or <b>C-stand x2</b> are picked up automatically.
+    </div>
+    <div class="row">
+      <button class="btn" id="build">Build my checklist</button>
+      <button class="linkbtn" id="example">Load an example</button>
+    </div>
+  </div>
+
+  <!-- CHECKLIST VIEW -->
+  <div id="list">
+    <div class="meta">
+      <div><div class="big" id="mItems">0</div><div class="label">items</div></div>
+      <div><div class="big" id="mBags">0</div><div class="label">bags</div></div>
+      <div style="flex:1;min-width:140px">
+        <div class="progress"><i id="bar"></i></div>
+        <div class="label" id="pct">0% packed out</div>
+      </div>
+    </div>
+    <div id="bags"></div>
+    <div class="toolbar">
+      <button class="ghostbtn" id="edit">Edit list</button>
+      <button class="ghostbtn" id="print">Print / Save PDF</button>
+      <span class="spacer"></span>
+      <button class="ghostbtn" id="reset">Reset checks</button>
+    </div>
+  </div>
+
+  <footer>
+    A free tool from <a href="https://mv2prod.co" target="_blank" rel="noopener">MV2 Productions</a>. Your list stays on your device.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var LS_BAGS="mv2gearpack.bags", LS_STATE="mv2gearpack.state", LS_RAW="mv2gearpack.raw";
+  var bags=[], state={}, raw="";
+
+  var BAGWORDS="bag|case|cart|backpack|pack|pelican|box|kit|pouch|roller|tote|trunk|cooler|cabinet|shelf|drawer|sack|hardcase|hard case|rolling case|rolling bag|sling|duffel|duffle";
+
+  function load(key,def){try{return JSON.parse(localStorage.getItem(key))||def;}catch(e){return def;}}
+  function save(){try{
+    localStorage.setItem(LS_BAGS,JSON.stringify(bags));
+    localStorage.setItem(LS_STATE,JSON.stringify(state));
+    localStorage.setItem(LS_RAW,raw);
+  }catch(e){}}
+
+  function addItems(bag,str){
+    str.split(/,|\band\b/i).forEach(function(r){
+      var rawName=r.trim(); if(!rawName) return;
+      var qty=1,name=rawName,m;
+      if((m=rawName.match(/^(\d+)\s*x?\s+(.+)$/i))){qty=+m[1];name=m[2];}
+      else if((m=rawName.match(/^(.+?)\s*[x\u00D7]\s*(\d+)$/i))){qty=+m[2];name=m[1];}
+      else if((m=rawName.match(/^(.+?)\s*\(\s*x?\s*(\d+)\s*\)$/i))){qty=+m[2];name=m[1];}
+      name=name.replace(/\s+/g," ").trim();
+      if(!name) return;
+      bag.items.push(qty>1 ? name+"  \u00D7"+qty : name);
+    });
+  }
+
+  function parse(text){
+    var out=[], map={};
+    function getBag(n){
+      n=(n||"Unsorted").replace(/\s+/g," ").trim();
+      var k=n.toLowerCase();
+      if(!map[k]){map[k]={name:n,items:[]};out.push(map[k]);}
+      return map[k];
+    }
+    var lines=text.replace(/;/g,"\n").split(/\n+/).map(function(s){return s.trim();}).filter(Boolean);
+    var header=null;
+    var inRe=new RegExp("^(.*?)\\b(?:in|into|inside)\\s+(?:the\\s+|my\\s+|a\\s+)?(.+?(?:"+BAGWORDS+")s?)\\s*$","i");
+    var bareRe=new RegExp("\\b("+BAGWORDS+")s?$","i");
+    lines.forEach(function(line){
+      var m;
+      if(/:$/.test(line)){header=getBag(line.replace(/:$/,""));return;}
+      if((m=line.match(/^([^,:]{2,42}):\s*(.+)$/))){addItems(getBag(m[1]),m[2]);return;}
+      if((m=line.match(inRe)) && m[1].trim()){addItems(getBag(m[2]),m[1]);return;}
+      if(line.indexOf(",")===-1 && bareRe.test(line) && line.length<42){header=getBag(line);return;}
+      addItems(header||getBag("Unsorted"),line);
+    });
+    return out.filter(function(b){return b.items.length;});
+  }
+
+  function pretty(n){
+    return n.replace(/\b\w/g,function(c){return c.toUpperCase();});
+  }
+
+  function render(){
+    var root=document.getElementById("bags"); root.innerHTML="";
+    var total=0, pOut=0;
+    bags.forEach(function(bag,bi){
+      var sec=document.createElement("section");
+      var out=0,back=0;
+      bag.items.forEach(function(_,ii){ if(state[bi+"-"+ii+"-o"])out++; if(state[bi+"-"+ii+"-b"])back++; });
+      total+=bag.items.length; pOut+=out;
+      var h=document.createElement("div");
+      h.innerHTML='<div class="bag-head"><h2>'+esc(bag.name)+'</h2>'+
+        '<span class="count">'+out+"/"+bag.items.length+" out \u00B7 "+back+"/"+bag.items.length+' back</span></div>'+
+        '<div class="cols"><span></span><span>Out</span><span>Back</span></div>';
+      sec.appendChild(h);
+      bag.items.forEach(function(it,ii){
+        var ko=bi+"-"+ii+"-o", kb=bi+"-"+ii+"-b";
+        var row=document.createElement("div");
+        row.className="item"+((state[ko]&&state[kb])?" done":"");
+        row.innerHTML='<div class="name">'+esc(it)+'</div>'+
+          '<input type="checkbox" class="cb" '+(state[ko]?"checked":"")+' data-k="'+ko+'">'+
+          '<input type="checkbox" class="cb" '+(state[kb]?"checked":"")+' data-k="'+kb+'">';
+        sec.appendChild(row);
+      });
+      root.appendChild(sec);
+    });
+    document.getElementById("mItems").textContent=total;
+    document.getElementById("mBags").textContent=bags.length;
+    var pc=total?Math.round(pOut/total*100):0;
+    document.getElementById("bar").style.width=pc+"%";
+    document.getElementById("pct").textContent=pc+"% packed out";
+    document.getElementById("ghost").textContent=bags.length?"KIT":"PACK";
+    [].forEach.call(document.querySelectorAll(".cb"),function(cb){
+      cb.addEventListener("change",function(){ state[cb.dataset.k]=cb.checked; save(); render(); });
+    });
+  }
+
+  function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+
+  function showList(){
+    document.getElementById("panel").style.display="none";
+    document.getElementById("list").style.display="block";
+    document.getElementById("title").textContent="Your pack-out";
+    document.getElementById("lede").style.display="none";
+    render();
+  }
+  function showInput(){
+    document.getElementById("list").style.display="none";
+    document.getElementById("panel").style.display="block";
+    document.getElementById("title").innerHTML="Pack it once.<br>Bring it all back.";
+    document.getElementById("lede").style.display="block";
+    document.getElementById("ghost").textContent="PACK";
+    document.getElementById("input").value=raw;
+  }
+
+  document.getElementById("build").addEventListener("click",function(){
+    raw=document.getElementById("input").value;
+    var parsed=parse(raw);
+    if(!parsed.length){
+      var ta=document.getElementById("input");
+      ta.style.borderColor="var(--signal)";
+      ta.setAttribute("placeholder","Add at least one item and which bag it's in, then try again.");
+      setTimeout(function(){ta.style.borderColor="";},1600);
+      return;
+    }
+    bags=parsed; state={}; save(); showList();
+    window.scrollTo({top:0,behavior:"smooth"});
+  });
+
+  document.getElementById("example").addEventListener("click",function(){
+    document.getElementById("input").value=
+"Camera bag: URSA Mini Pro 12K, 24-70 lens, 50mm lens, 4 BP-955 batteries, dual charger, 2 CFexpress cards, card reader, lens cloth\n"+
+"Audio bag: wireless kit (TX + 2 RX), lav mics x2, boom mic, boom pole, XLR cables x3, headphones, AA batteries x8\n"+
+"Grip cart: 2 C-stands, 2 sandbags, gaff tape, apple box, flags, clamps\n"+
+"Lighting case: Nanlite Forza 500, softbox, 2 light stands, extension cords\n"+
+"Backpack: MacBook Pro, 2 SSDs, hard drive dock, notebook, snacks";
+  });
+
+  document.getElementById("edit").addEventListener("click",showInput);
+  document.getElementById("print").addEventListener("click",function(){window.print();});
+
+  var resetArmed=false, resetTimer=null;
+  document.getElementById("reset").addEventListener("click",function(){
+    var b=this;
+    if(!resetArmed){resetArmed=true;b.textContent="Tap again to clear";b.style.borderColor="var(--signal)";b.style.color="var(--signal)";
+      resetTimer=setTimeout(function(){resetArmed=false;b.textContent="Reset checks";b.style.borderColor="";b.style.color="";},2500);return;}
+    clearTimeout(resetTimer);resetArmed=false;b.textContent="Reset checks";b.style.borderColor="";b.style.color="";
+    state={};save();render();
+  });
+
+  // boot
+  bags=load(LS_BAGS,[]); state=load(LS_STATE,{}); raw=localStorage.getItem(LS_RAW)||"";
+  if(bags.length){showList();}else{showInput();}
+})();
+</script>
+</body>
+</html>
