@@ -2,7 +2,7 @@
 
 Type your gear and which bag it's in. Get an instant checklist that tracks what you packed out and what made it back home. Free, works offline, nothing saved to a server.
 
-**Live tool:** https://nby54w2nd7-hue.github.io/gear-packing-checklist/
+**Live tool:** https://mv2prod.github.io/gear-packing-checklist/
 
 ## What it does
 - **Smart text input.** Type naturally ("Camera bag: Komodo, 24-70, 3 batteries" or "C-stands in the grip cart") and it builds a bag-by-bag checklist. Quantities like `3 batteries` or `C-stand x2` are picked up automatically.
@@ -11,7 +11,7 @@ Type your gear and which bag it's in. Get an instant checklist that tracks what 
 - **Offline and private.** One HTML file, no dependencies, no sign-up. Your list saves to your own device.
 
 ## How to use it
-- **Easiest:** open the [live tool](https://nby54w2nd7-hue.github.io/gear-packing-checklist/).
+- **Easiest:** open the [live tool](https://mv2prod.github.io/gear-packing-checklist/).
 - **Your own copy:** download `index.html` and open it in any browser. That is the whole app.
 
 ## Remix it with AI
