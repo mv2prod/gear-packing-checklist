@@ -47,6 +47,7 @@
   .item:last-child{border-bottom:none}
   .item .name{font-size:15px;transition:color .2s;overflow-wrap:anywhere;min-width:0;padding-right:8px}
   .item.done .name{color:var(--done);text-decoration:line-through;text-decoration-color:var(--line)}
+  .item.ck-flag .name:after{content:"needs pack-out";font-size:9.5px;font-family:ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:#9a6b00;margin-left:10px;white-space:nowrap}
   .cb{justify-self:center;width:22px;height:22px;border-radius:50%;border:1.5px solid #b4afa8;background:transparent;cursor:pointer;appearance:none;-webkit-appearance:none;transition:all .15s;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .cb:hover{border-color:var(--ink)}
   .cb:checked{background:var(--ink);border-color:var(--ink)}
@@ -54,13 +55,15 @@
   .cb:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
   .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:46px;padding-top:22px;border-top:1px solid var(--line)}
   .toolbar .spacer{flex:1}
-  footer{margin-top:60px;padding-top:22px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+  #gtotalFoot{margin-top:30px;color:var(--ink)}
+  footer{margin-top:40px;padding-top:22px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
   footer a{color:var(--signal);font-weight:600;text-decoration:none}
   footer a:hover{text-decoration:underline;text-underline-offset:3px}
   @media(max-width:480px){ .cols,.item{grid-template-columns:minmax(0,1fr) 46px 46px} .btn{width:100%;text-align:center} }
   @media print{
     .ghost,.brand,textarea,.hint,.panel .row,.toolbar,.linkbtn{display:none!important}
     body{background:#fff;padding:0}
+    .item.ck-flag .name:after{display:none}
     .cb{border:1.5px solid #888!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .cb:checked{background:#14110E!important}
     .meta{border-color:#000} .bag-head{border-color:#000}
@@ -97,6 +100,7 @@ Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart
       </div>
     </div>
     <div id="bags"></div>
+    <div class="label" id="gtotalFoot"></div>
     <div class="toolbar">
       <button class="ghostbtn" id="edit">Edit list</button>
       <button class="ghostbtn" id="print">Print / Save PDF</button>
@@ -111,24 +115,34 @@ Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart
 <script>
 (function(){
   "use strict";
-  var LS_BAGS="mv2gearpack.bags", LS_STATE="mv2gearpack.state", LS_RAW="mv2gearpack.raw";
+  var LS_BAGS="mv2gearpack.bags", LS_STATE="mv2gearpack.state", LS_RAW="mv2gearpack.raw", LS_META="mv2gearpack.meta";
   var bags=[], state={}, raw="";
+  var TABID=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  var rev=0, editBaseRev=0;
   var BAGWORDS="bag|case|cart|backpack|pack|pelican|box|kit|pouch|roller|tote|trunk|cooler|cabinet|shelf|drawer|sack|hardcase|hard case|rolling case|rolling bag|sling|duffel|duffle|cube";
-  var UNIT=/^(mm|cm|m|ft|in|inch|inches|tb|gb|mb|kb|k|w|v|a|hz|khz|ghz|ml|l|oz|lb|lbs|x|deg|p)$/i;
+  var UNIT=/^(mm|cm|m|ft|in|inch|inches|tb|gb|mb|kb|k|w|wh|v|a|ah|mah|hz|khz|ghz|ml|l|oz|lb|lbs|x|deg|p)$/i;
+  var UNITWORDS="mm|cm|ft|in|inch|inches|tb|gb|mb|kb|k|w|wh|v|a|ah|mah|hz|khz|ghz|ml|l|oz|lb|lbs|p";
+  // leading count where the 2nd token is a spec (number + unit): "2x 24mm lenses", "2 x 128 GB cards", "2x 7-inch monitors"
+  var SPEC_COUNT=new RegExp("^(\\d+)\\s*[x\\u00D7]\\s+(\\d[\\d.]*\\s*-?\\s*(?:"+UNITWORDS+")\\b.*)$","i");
 
   function load(key,def){try{return JSON.parse(localStorage.getItem(key))||def;}catch(e){return def;}}
-  function save(){try{localStorage.setItem(LS_BAGS,JSON.stringify(bags));localStorage.setItem(LS_STATE,JSON.stringify(state));localStorage.setItem(LS_RAW,raw);}catch(e){}}
+  function save(){try{rev++;localStorage.setItem(LS_BAGS,JSON.stringify(bags));localStorage.setItem(LS_STATE,JSON.stringify(state));localStorage.setItem(LS_RAW,raw);localStorage.setItem(LS_META,JSON.stringify({rev:rev,tab:TABID}));}catch(e){}}
   function esc(s){var d=document.createElement("div");d.textContent=(s==null?"":s);return d.innerHTML;}
   function aattr(s){return esc(s).replace(/"/g,"&quot;");}
 
+  // Split a bag's items on commas / " and ". Quote-aware, but a double quote (straight or curly)
+  // right after a digit is an inch mark, not a quote, so 7" never swallows the next item.
   function splitItems(str){
-    var s=str.replace(/[\u201C\u201D]/g,'"'), parts=[], cur="", q=false, i=0;
-    while(i<s.length){
-      var c=s[i];
-      if(c==='"'){ q=!q; i++; continue; }
+    var parts=[], cur="", q=false, i=0;
+    while(i<str.length){
+      var c=str[i];
+      if(c==='"'||c==='\u201C'||c==='\u201D'){
+        if(/\d$/.test(cur)){ cur+='"'; i++; continue; }  // inch mark
+        q=!q; i++; continue;
+      }
       if(!q){
         if(c===','){ parts.push(cur); cur=""; i++; continue; }
-        var am=s.slice(i).match(/^\s+and\s+/i);
+        var am=str.slice(i).match(/^\s+and\s+/i);
         if(am){ parts.push(cur); cur=""; i+=am[0].length; continue; }
       }
       cur+=c; i++;
@@ -140,11 +154,14 @@ Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart
   function addItems(bag,str){
     splitItems(str).forEach(function(rawName){
       if(!rawName) return; var qty=1,name=rawName,m;
-      if((m=rawName.match(/^(\d+)\s*[x\u00D7]\s+(\D.*)$/i))){ qty=+m[1]; name=m[2]; }          // "2x Sony FX3" (name not a number)
-      else if((m=rawName.match(/^(.+?\S)\s+x\s*(\d+)$/i))){ qty=+m[2]; name=m[1]; }             // "C-stand x2" (space before x)
-      else if((m=rawName.match(/^(.+?\S)\s*\u00D7\s*(\d+)$/i))){ qty=+m[2]; name=m[1]; }         // "C-stand ×2"
-      else if((m=rawName.match(/^(.+?)\s*\(\s*x?\s*(\d+)\s*\)$/i))){ qty=+m[2]; name=m[1]; }      // "C-stand (x2)"
-      else if((m=rawName.match(/^(\d+)\s+(\S.*)$/)) && !UNIT.test(m[2].split(/\s+/)[0].replace(/[^\w]/g,""))){ qty=+m[1]; name=m[2]; } // "3 batteries", not "24 mm" / "2 TB"
+      if((m=rawName.match(SPEC_COUNT))){ qty=+m[1]; name=m[2]; }                                 // "2x 24mm lenses" / "2 x 128 GB cards"
+      else if(/^\d+(?:\.\d+)?\s*[x\u00D7]\s*\d/i.test(rawName)){ qty=1; name=rawName; }           // dimension "4 × 4 floppy", "12 × 12 silk", "4x4"
+      else if((m=rawName.match(/^(\d+)\s*[x\u00D7]\s+(\D.*)$/i))){ qty=+m[1]; name=m[2]; }        // "2x Sony FX3" / "2x batteries"
+      else if((m=rawName.match(/^(.+?\S)\s+x\s*(\d+)$/i))){ qty=+m[2]; name=m[1]; }               // "C-stand x2"
+      else if((m=rawName.match(/^(.+?\S)\s*\u00D7\s*(\d+)$/i))){ qty=+m[2]; name=m[1]; }           // "C-stand ×2"
+      else if((m=rawName.match(/^(.+?)\s*\(\s*[x\u00D7]?\s*(\d+)\s*\)$/i))){ qty=+m[2]; name=m[1]; } // "C-stand (x2)" / "SSD (×4)"
+      else if((m=rawName.match(/^(\d+)\s+(\S.*)$/)) && !UNIT.test(m[2].split(/\s+/)[0].replace(/[^\w]/g,""))){ qty=+m[1]; name=m[2]; } // "3 batteries", not "24 mm" / "2 TB" / "98 Wh battery"
+      if(qty===0) return;                 // omit explicit zero-count rows (0 batteries, lav x0, SSD (x0))
       if(qty<1) qty=1;
       name=name.replace(/\s+/g," ").trim();
       if(!name) return;
@@ -164,7 +181,20 @@ Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart
       var m;
       if(/:\s*$/.test(line)){ header=getBag(line.replace(/:\s*$/,"")); return; }
       if((m=line.match(/^([^,:]{2,42}):\s*(.+)$/))){ var b=getBag(m[1]); header=b; addItems(b,m[2]); return; }
-      if((line.match(inAll)||[]).length>=2){ line.split(",").forEach(function(p){ processLine(p.trim()); }); return; }
+      // Two or more "in <bag>" clauses on one line: group each run of items with the bag that follows it.
+      if((line.match(inAll)||[]).length>=2){
+        var segs=splitItems(line);
+        if(segs.length>1){
+          var pending=[];
+          segs.forEach(function(seg){
+            var mm=seg.match(inRe);
+            if(mm && mm[1].trim()){ pending.push(mm[1].trim()); var bg=getBag(mm[2]); pending.forEach(function(it){ addItems(bg,it); }); pending=[]; }
+            else { pending.push(seg); }
+          });
+          if(pending.length){ var hb=header||getBag("Unsorted"); pending.forEach(function(it){ addItems(hb,it); }); }
+          return;
+        }
+      }
       if((m=line.match(inRe)) && m[1].trim()){ addItems(getBag(m[2]), m[1]); return; }
       addItems(header||getBag("Unsorted"), line);
     }
@@ -187,7 +217,9 @@ Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart
     var pc=c.total?Math.round(c.pOut/c.total*100):0;
     document.getElementById("bar").style.width=pc+"%";
     document.getElementById("pct").textContent=pc+"% packed out";
-    document.getElementById("gtotal").textContent=c.pOut+"/"+c.total+" out \u00B7 "+c.pBack+"/"+c.total+" back";
+    var line=c.pOut+"/"+c.total+" out \u00B7 "+c.pBack+"/"+c.total+" back";
+    document.getElementById("gtotal").textContent=line;
+    document.getElementById("gtotalFoot").textContent=line;
     document.getElementById("ghost").textContent=bags.length?"KIT":"PACK";
   }
 
@@ -200,7 +232,8 @@ Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart
       sec.appendChild(h);
       bag.items.forEach(function(it,ii){
         var ko=bi+"-"+ii+"-o", kb=bi+"-"+ii+"-b";
-        var row=document.createElement("div"); row.className="item"+((state[ko]&&state[kb])?" done":"");
+        var cls="item"+((state[ko]&&state[kb])?" done":"")+((state[kb]&&!state[ko])?" ck-flag":"");
+        var row=document.createElement("div"); row.className=cls;
         row.innerHTML='<div class="name">'+esc(it)+'</div>'+
           '<input type="checkbox" class="cb" '+(state[ko]?"checked":"")+' data-k="'+ko+'" aria-label="'+aattr(it)+' packed out">'+
           '<input type="checkbox" class="cb" '+(state[kb]?"checked":"")+' data-k="'+kb+'" aria-label="'+aattr(it)+' returned">';
@@ -212,7 +245,7 @@ Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart
       cb.addEventListener("change",function(){
         var k=cb.dataset.k; state[k]=cb.checked; save();
         var base=k.slice(0,k.lastIndexOf("-")); var row=cb.closest(".item");
-        if(row) row.classList.toggle("done", !!(state[base+"-o"]&&state[base+"-b"]));
+        if(row){ row.classList.toggle("done", !!(state[base+"-o"]&&state[base+"-b"])); row.classList.toggle("ck-flag", !!(state[base+"-b"]&&!state[base+"-o"])); }
         updateCounts();
       });
     });
@@ -220,14 +253,20 @@ Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart
   }
 
   function showList(){ document.getElementById("panel").style.display="none"; document.getElementById("list").style.display="block"; document.getElementById("title").textContent="Your pack-out"; document.getElementById("lede").style.display="none"; render(); }
-  function showInput(){ document.getElementById("list").style.display="none"; document.getElementById("panel").style.display="block"; document.getElementById("title").innerHTML="Pack it once.<br>Bring it all back."; document.getElementById("lede").style.display="block"; document.getElementById("ghost").textContent="PACK"; document.getElementById("input").value=raw; }
+  function showInput(){ editBaseRev=rev; document.getElementById("list").style.display="none"; document.getElementById("panel").style.display="block"; document.getElementById("title").innerHTML="Pack it once.<br>Bring it all back."; document.getElementById("lede").style.display="block"; document.getElementById("ghost").textContent="PACK"; document.getElementById("input").value=raw; }
 
   document.getElementById("build").addEventListener("click",function(){
     var text=document.getElementById("input").value;
+    // Stale-editor guard: if another tab saved a newer version since this editor opened, adopt it instead of clobbering.
+    var meta=load(LS_META,{rev:0});
+    if(meta.rev>editBaseRev && meta.tab!==TABID){
+      bags=load(LS_BAGS,[]); state=load(LS_STATE,{}); raw=localStorage.getItem(LS_RAW)||""; rev=meta.rev||rev; editBaseRev=rev;
+      if(bags.length){ showList(); window.scrollTo({top:0,behavior:"smooth"}); return; }
+    }
     if(bags.length && raw && text.trim()===raw.trim()){ showList(); window.scrollTo({top:0,behavior:"smooth"}); return; } // unchanged: keep checks
     var parsed=parse(text);
     if(!parsed.length){ var ta=document.getElementById("input"); ta.style.borderColor="var(--signal)"; ta.setAttribute("placeholder","Add at least one item and which bag it's in, then try again."); setTimeout(function(){ta.style.borderColor="";},1600); return; }
-    raw=text; bags=parsed; state={}; save(); showList(); window.scrollTo({top:0,behavior:"smooth"});
+    raw=text; bags=parsed; state={}; save(); editBaseRev=rev; showList(); window.scrollTo({top:0,behavior:"smooth"});
   });
   document.getElementById("example").addEventListener("click",function(){
     document.getElementById("input").value=
@@ -247,15 +286,17 @@ Or one line: Komodo and 3 batteries in the camera bag; C-stands in the grip cart
     state={};save();render();
   });
 
-  // multi-tab safety: if another tab changes the data, reload and re-render
+  // multi-tab safety: if another tab changes the data, reload and re-render (keeps rev current).
   window.addEventListener("storage",function(e){
-    if(e.key!==LS_STATE&&e.key!==LS_BAGS&&e.key!==LS_RAW) return;
+    if(e.key!==LS_STATE&&e.key!==LS_BAGS&&e.key!==LS_RAW&&e.key!==LS_META) return;
     bags=load(LS_BAGS,[]); state=load(LS_STATE,{}); raw=localStorage.getItem(LS_RAW)||"";
+    var meta=load(LS_META,{rev:0}); rev=Math.max(rev,meta.rev||0);
     if(document.getElementById("list").style.display!=="none" && bags.length) render();
   });
 
   // boot
   bags=load(LS_BAGS,[]); state=load(LS_STATE,{}); raw=localStorage.getItem(LS_RAW)||"";
+  rev=(load(LS_META,{rev:0}).rev)||0; editBaseRev=rev;
   if(bags.length){showList();}else{showInput();}
 })();
 </script>
